@@ -1,0 +1,4 @@
+/home/thinklinux/Projects/LocalShare/project/build-win/CMakeFiles/server.dir
+/home/thinklinux/Projects/LocalShare/project/build-win/CMakeFiles/client.dir
+/home/thinklinux/Projects/LocalShare/project/build-win/CMakeFiles/edit_cache.dir
+/home/thinklinux/Projects/LocalShare/project/build-win/CMakeFiles/rebuild_cache.dir
