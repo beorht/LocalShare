@@ -6,21 +6,22 @@
 #include <filesystem>
 #include "common/socket.hpp"
 #include "common/protocol.hpp"
+#include "common/progress.hpp"
 
 namespace fs = std::filesystem;
 
 // Принимает один файл и сохраняет на диск
 static void receive_file(sock_t fd, const fs::path& dest_dir,
-                         const std::string& rel_path, uintmax_t file_size) {
+                         const std::string& rel_path, uintmax_t file_size,
+                         int idx, int total) {
     fs::path out_path = dest_dir / rel_path;
-
-    // Создаём промежуточные директории
     fs::create_directories(out_path.parent_path());
 
-    // Пропускаем если файл уже есть и размер совпадает
+    std::string prefix = "[client] [" + std::to_string(idx) + "/" + std::to_string(total) + "]";
+
+    // Пропускаем если файл уже есть и размер совпадает — всё равно дренируем сокет
     if (fs::exists(out_path) && fs::file_size(out_path) == file_size) {
         std::cout << "[client] skip (same size): " << rel_path << "\n";
-        // Всё равно дренируем данные из сокета
         std::vector<char> buf(protocol::BUFFER_SIZE);
         uintmax_t remaining = file_size;
         while (remaining > 0) {
@@ -35,16 +36,21 @@ static void receive_file(sock_t fd, const fs::path& dest_dir,
     if (!out) throw std::runtime_error("cannot create file: " + out_path.string());
 
     std::vector<char> buf(protocol::BUFFER_SIZE);
-    uintmax_t remaining = file_size;
+    uintmax_t remaining    = file_size;
+    uintmax_t received_so_far = 0;
+
     while (remaining > 0) {
         size_t to_recv = (size_t)std::min((uintmax_t)buf.size(), remaining);
         recv_all(fd, buf.data(), to_recv);
         out.write(buf.data(), (std::streamsize)to_recv);
-        remaining -= to_recv;
+        remaining      -= to_recv;
+        received_so_far += to_recv;
+
+        draw_progress(prefix, rel_path, received_so_far, file_size);
     }
 
-    std::cout << "[client] saved: " << rel_path
-              << " (" << file_size << " bytes)\n";
+    draw_progress(prefix, rel_path, file_size, file_size);
+    end_progress();
 }
 
 int main(int argc, char* argv[]) {
@@ -54,7 +60,6 @@ int main(int argc, char* argv[]) {
     if (argc > 1) host = argv[1];
     if (argc > 2) port = std::stoi(argv[2]);
 
-    // Сохраняем в директорию запуска клиента
     fs::path dest_dir = fs::current_path();
 
     std::cout << "[client] connecting to " << host << ":" << port << "\n";
@@ -73,7 +78,6 @@ int main(int argc, char* argv[]) {
         }
         std::cout << "[client] handshake OK\n";
 
-        // Количество файлов
         std::string count_line = recv_line(sock.fd());
         int file_count = std::stoi(count_line.substr(count_line.find(' ') + 1));
         std::cout << "[client] files incoming: " << file_count << "\n";
@@ -89,7 +93,7 @@ int main(int argc, char* argv[]) {
 
             recv_line(sock.fd()); // DATA
 
-            receive_file(sock.fd(), dest_dir, rel_path, file_size);
+            receive_file(sock.fd(), dest_dir, rel_path, file_size, i + 1, file_count);
 
             recv_line(sock.fd()); // FILE_END
         }
