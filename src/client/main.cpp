@@ -6,64 +6,78 @@
 #include <filesystem>
 #include "common/socket.hpp"
 #include "common/protocol.hpp"
+#include "common/utils.hpp"
 #include "common/progress.hpp"
 
 namespace fs = std::filesystem;
 
-// Принимает один файл и сохраняет на диск
-static void receive_file(sock_t fd, const fs::path& dest_dir,
-                         const std::string& rel_path, uintmax_t file_size,
-                         int idx, int total) {
-    fs::path out_path = dest_dir / rel_path;
-    fs::create_directories(out_path.parent_path());
+static void send_file(sock_t fd, const fs::path& root, const FileEntry& entry,
+                      int idx, int total) {
+    fs::path full_path = root / entry.rel_path;
 
-    std::string prefix = "[client] [" + std::to_string(idx) + "/" + std::to_string(total) + "]";
-
-    // Пропускаем если файл уже есть и размер совпадает — всё равно дренируем сокет
-    if (fs::exists(out_path) && fs::file_size(out_path) == file_size) {
-        std::cout << "[client] skip (same size): " << rel_path << "\n";
-        std::vector<char> buf(protocol::BUFFER_SIZE);
-        uintmax_t remaining = file_size;
-        while (remaining > 0) {
-            size_t to_recv = (size_t)std::min((uintmax_t)buf.size(), remaining);
-            recv_all(fd, buf.data(), to_recv);
-            remaining -= to_recv;
-        }
+    std::ifstream file(full_path, std::ios::binary);
+    if (!file) {
+        std::cerr << "[client] cannot open: " << full_path << "\n";
         return;
     }
 
-    std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
-    if (!out) throw std::runtime_error("cannot create file: " + out_path.string());
+    std::string prefix = "[client] [" + std::to_string(idx) + "/" + std::to_string(total) + "]";
+
+    send_line(fd, protocol::MSG_FILE_START);
+    send_line(fd, std::string(protocol::MSG_PATH) + " " + entry.rel_path);
+    send_line(fd, std::string(protocol::MSG_SIZE) + " " + std::to_string(entry.size));
+    send_line(fd, protocol::MSG_DATA);
 
     std::vector<char> buf(protocol::BUFFER_SIZE);
-    uintmax_t remaining    = file_size;
-    uintmax_t received_so_far = 0;
+    uintmax_t remaining   = entry.size;
+    uintmax_t sent_so_far = 0;
 
     while (remaining > 0) {
-        size_t to_recv = (size_t)std::min((uintmax_t)buf.size(), remaining);
-        recv_all(fd, buf.data(), to_recv);
-        out.write(buf.data(), (std::streamsize)to_recv);
-        remaining      -= to_recv;
-        received_so_far += to_recv;
+        size_t to_read = (size_t)std::min((uintmax_t)buf.size(), remaining);
+        file.read(buf.data(), (std::streamsize)to_read);
+        std::streamsize got = file.gcount();
 
-        draw_progress(prefix, rel_path, received_so_far, file_size);
+        if (got <= 0) break;
+
+        send_all(fd, buf.data(), (size_t)got);
+        remaining   -= (uintmax_t)got;
+        sent_so_far += (uintmax_t)got;
+
+        draw_progress(prefix, entry.rel_path, sent_so_far, entry.size);
     }
 
-    draw_progress(prefix, rel_path, file_size, file_size);
+    draw_progress(prefix, entry.rel_path, entry.size, entry.size);
     end_progress();
+
+    send_line(fd, protocol::MSG_FILE_END);
 }
 
 int main(int argc, char* argv[]) {
-    std::string host = "127.0.0.1";
-    int port = protocol::DEFAULT_PORT;
+    if (argc < 5) {
+        std::cerr << "usage: client <host> <port> <path> <session_name>\n";
+        return 1;
+    }
 
-    if (argc > 1) host = argv[1];
-    if (argc > 2) port = std::stoi(argv[2]);
+    std::string host       = argv[1];
+    int         port       = std::stoi(argv[2]);
+    fs::path    send_dir   = argv[3];
+    std::string sess_name  = argv[4];
 
-    fs::path dest_dir = fs::current_path();
+    if (!fs::exists(send_dir) || !fs::is_directory(send_dir)) {
+        std::cerr << "[client] path not found: " << send_dir << "\n";
+        return 1;
+    }
+
+    auto files = collect_files(send_dir);
+    if (files.empty()) {
+        std::cerr << "[client] no files in: " << send_dir << "\n";
+        return 1;
+    }
 
     std::cout << "[client] connecting to " << host << ":" << port << "\n";
-    std::cout << "[client] destination : " << dest_dir << "\n";
+    std::cout << "[client] source      : " << send_dir << "\n";
+    std::cout << "[client] session     : " << sess_name << "\n";
+    std::cout << "[client] files to send: " << files.size() << "\n";
 
     try {
         ClientSocket sock(host, port);
@@ -78,28 +92,26 @@ int main(int argc, char* argv[]) {
         }
         std::cout << "[client] handshake OK\n";
 
-        std::string count_line = recv_line(sock.fd());
-        int file_count = std::stoi(count_line.substr(count_line.find(' ') + 1));
-        std::cout << "[client] files incoming: " << file_count << "\n";
-
-        for (int i = 0; i < file_count; i++) {
-            recv_line(sock.fd()); // FILE_START
-
-            std::string path_line = recv_line(sock.fd()); // PATH <rel>
-            std::string rel_path  = path_line.substr(path_line.find(' ') + 1);
-
-            std::string size_line = recv_line(sock.fd()); // SIZE <n>
-            uintmax_t file_size   = std::stoull(size_line.substr(size_line.find(' ') + 1));
-
-            recv_line(sock.fd()); // DATA
-
-            receive_file(sock.fd(), dest_dir, rel_path, file_size, i + 1, file_count);
-
-            recv_line(sock.fd()); // FILE_END
+        // Сессия
+        send_line(sock.fd(), std::string(protocol::MSG_SESSION) + " " + sess_name);
+        std::string sess_ack = recv_line(sock.fd());
+        if (sess_ack != protocol::MSG_SESSION_ACK) {
+            std::cerr << "[client] bad session ack: " << sess_ack << "\n";
+            return 1;
         }
 
-        std::string done = recv_line(sock.fd());
-        if (done == protocol::MSG_DONE)
+        // Количество файлов
+        send_line(sock.fd(), std::string(protocol::MSG_FILE_COUNT) + " " +
+                             std::to_string(files.size()));
+
+        int total = (int)files.size();
+        for (int i = 0; i < total; i++) {
+            send_file(sock.fd(), send_dir, files[i], i + 1, total);
+        }
+
+        send_line(sock.fd(), protocol::MSG_DONE);
+        std::string done_ack = recv_line(sock.fd());
+        if (done_ack == protocol::MSG_DONE_ACK)
             std::cout << "[client] all done\n";
 
     } catch (const std::exception& e) {
