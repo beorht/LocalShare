@@ -1,7 +1,7 @@
 # LocalShare
 
-Программа для передачи файлов с сервера на клиент по сети.  
-Сервер раздаёт содержимое папки `share/`, клиент сохраняет файлы в директорию своего запуска, сохраняя структуру папок.
+Программа для передачи файлов с клиента на сервер по сети.  
+Клиент отправляет содержимое указанной папки, сервер сохраняет файлы в `receive/<timestamp>_<session>/`, сохраняя структуру папок.
 
 ---
 
@@ -24,12 +24,14 @@ project/
 ├── CMakeLists.txt            # Сборочный файл
 ├── toolchain-mingw.cmake     # Кросс-компиляция под Windows
 ├── README.md
-├── share/                    # Папка сервера — кладёте сюда файлы для раздачи
+├── receive/                  # Папка сервера — сюда приходят файлы
+│   └── 20260101_120000_mysession/
 ├── src/
 │   ├── common/
 │   │   ├── socket.hpp        # Абстракция сокетов (POSIX / Winsock2)
 │   │   ├── protocol.hpp      # Константы протокола
-│   │   └── utils.hpp         # Обход файловой системы
+│   │   ├── utils.hpp         # Обход файловой системы, управление сессиями
+│   │   └── progress.hpp      # Прогресс-бар в терминале
 │   ├── server/
 │   │   └── main.cpp
 │   └── client/
@@ -106,69 +108,99 @@ build-win/client.exe
 
 ## Запуск
 
-### Сервер
+### Шаг 1 — запустите сервер (на принимающем ПК)
 
-Сервер должен запускаться из директории где находится папка `share/`,  
-либо путь до `share/` передаётся вторым аргументом.
-
-**Linux:**
 ```bash
-cd /path/to/project
 ./build/server
 ```
 
-**Windows:**
-```cmd
-cd C:\path\to\project
-server.exe
+```
+[server] receive dir : /путь/к/проекту/receive
+[server] starting on port 8080
+[server] listening...
 ```
 
-**Параметры:**
-```
-server [port] [path_to_share]
+Сервер готов. Файлы будут сохраняться в `./receive/`.
 
-  port           — порт для прослушивания (по умолчанию: 8080)
-  path_to_share  — путь до папки share (по умолчанию: ./share)
-```
+> Изменить порт или папку:
+> ```bash
+> ./build/server 9090
+> ./build/server 8080 /mnt/storage/incoming
+> ```
 
-Примеры:
+---
+
+### Шаг 2 — узнайте IP сервера
+
 ```bash
-./build/server 9090                        # другой порт
-./build/server 8080 /home/user/myfiles     # своя папка
+# Linux
+ip a | grep "inet " | grep -v 127.0.0.1
+
+# Windows
+ipconfig
 ```
 
 ---
 
-### Клиент
+### Шаг 3 — отправьте файлы (на отправляющем ПК)
 
-Клиент сохраняет файлы в директорию откуда он запущен.
-
-**Linux:**
 ```bash
-cd /path/where/to/save/files
-/path/to/build/client 192.168.1.100 8080
+./build/client <ip-сервера> <порт> <папка-для-отправки> <имя-сессии>
 ```
 
-**Windows:**
-```cmd
-cd C:\path\where\to\save\files
-client.exe 192.168.1.100 8080
-```
-
-**Параметры:**
-```
-client [host] [port]
-
-  host  — IP адрес или hostname сервера (по умолчанию: 127.0.0.1)
-  port  — порт сервера (по умолчанию: 8080)
-```
-
-Примеры:
+Пример:
 ```bash
-./build/client                             # локально, порт 8080
-./build/client 192.168.1.100              # другой хост, порт 8080
-./build/client 192.168.1.100 9090         # другой хост и порт
-./build/client myserver.local 8080        # по hostname
+./build/client 192.168.1.100 8080 ./photos vacation2026
+```
+
+```
+[client] connecting to 192.168.1.100:8080
+[client] source      : ./photos
+[client] session     : vacation2026
+[client] files to send: 3
+[client] connected
+[client] handshake OK
+[client] [1/3] img001.jpg   [========================>] 100%  2MB/2MB
+[client] [2/3] img002.jpg   [========================>] 100%  1MB/1MB
+[client] [3/3] notes.txt    [========================>] 100%  1KB/1KB
+[client] all done
+```
+
+---
+
+### Результат на сервере
+
+```
+receive/
+└── 20260531_143000_vacation2026/
+    ├── img001.jpg
+    ├── img002.jpg
+    └── notes.txt
+```
+
+Каждое подключение создаёт отдельную папку `receive/<timestamp>_<session>/`.
+
+---
+
+### Справка по параметрам
+
+**Сервер:**
+```
+server [port] [receive_dir] [log_path]
+
+  port         — порт (по умолчанию: 8080)
+  receive_dir  — куда сохранять (по умолчанию: ./receive)
+  log_path     — путь к лог-файлу (по умолчанию: ./server.log)
+```
+
+**Клиент:**
+```
+client <host> <port> <path> <session_name>
+
+  host          — IP или hostname сервера
+  port          — порт сервера
+  path          — локальная папка для отправки
+  session_name  — имя сессии (часть имени папки на сервере)
 ```
 
 ---
@@ -177,18 +209,13 @@ client [host] [port]
 
 ### Типичный сценарий
 
-**1. Подготовьте файлы на сервере**
+**1. Запустите сервер**
 
-Положите файлы и папки в директорию `share/`:
-```
-share/
-├── document.pdf
-├── images/
-│   ├── photo1.jpg
-│   └── photo2.jpg
-└── data/
-    └── report/
-        └── result.csv
+```bash
+./build/server
+# [server] receive dir : /path/to/project/receive
+# [server] starting on port 8080
+# [server] listening...
 ```
 
 **2. Узнайте IP сервера**
@@ -201,63 +228,45 @@ ip a | grep "inet " | grep -v 127.0.0.1
 ipconfig
 ```
 
-**3. Запустите сервер**
+**3. Запустите клиент на другом ПК**
 
 ```bash
-./build/server
-# [server] share dir : /path/to/project/share
-# [server] starting on port 8080
-# [server] listening...
-```
-
-**4. Запустите клиент на другом ПК**
-
-```bash
-cd ~/Downloads
-./client 192.168.1.100 8080
+./build/client 192.168.1.100 8080 ./myfiles mysession
 
 # [client] connecting to 192.168.1.100:8080
+# [client] source      : ./myfiles
+# [client] session     : mysession
+# [client] files to send: 4
 # [client] connected
 # [client] handshake OK
-# [client] files incoming: 4
-# [client] saved: document.pdf (204800 bytes)
-# [client] saved: images/photo1.jpg (512000 bytes)
-# [client] saved: images/photo2.jpg (487000 bytes)
-# [client] saved: data/report/result.csv (1024 bytes)
+# [client] [1/4] document.pdf       [========================>] 100%  200KB/200KB
+# [client] [2/4] images/photo1.jpg  [========================>] 100%  500KB/500KB
+# [client] [3/4] images/photo2.jpg  [========================>] 100%  476KB/476KB
+# [client] [4/4] data/report.csv    [========================>] 100%  1KB/1KB
 # [client] all done
 ```
 
-**5. Результат на клиенте**
+**4. Результат на сервере**
 
 ```
-~/Downloads/
-├── document.pdf
-├── images/
-│   ├── photo1.jpg
-│   └── photo2.jpg
-└── data/
-    └── report/
-        └── result.csv
+receive/
+└── 20260101_120000_mysession/
+    ├── document.pdf
+    ├── images/
+    │   ├── photo1.jpg
+    │   └── photo2.jpg
+    └── data/
+        └── report.csv
 ```
 
-Структура папок полностью сохранена.
-
----
-
-### Повторная загрузка
-
-Если файл уже существует и его размер совпадает — он пропускается:
-```
-[client] skip (same size): document.pdf
-[client] skip (same size): images/photo1.jpg
-```
+Структура папок полностью сохранена. Каждое подключение создаёт отдельную папку с меткой времени.
 
 ---
 
 ### Несколько клиентов
 
 Сервер обслуживает несколько клиентов одновременно.  
-Останавливать сервер между подключениями не нужно.
+Каждый получает свою папку: `receive/<timestamp>_<session_name>/`.
 
 ---
 
@@ -266,17 +275,20 @@ cd ~/Downloads
 ```
 Клиент → Сервер:   HELLO
 Сервер → Клиент:   HELLO_ACK
-Сервер → Клиент:   FILE_COUNT <n>
+Клиент → Сервер:   SESSION <имя_сессии>
+Сервер → Клиент:   SESSION_ACK
+Клиент → Сервер:   FILE_COUNT <n>
 
 Для каждого файла:
-  Сервер → Клиент: FILE_START
-  Сервер → Клиент: PATH <относительный/путь/к/файлу>
-  Сервер → Клиент: SIZE <размер в байтах>
-  Сервер → Клиент: DATA
-  Сервер → Клиент: <бинарные данные>
-  Сервер → Клиент: FILE_END
+  Клиент → Сервер: FILE_START
+  Клиент → Сервер: PATH <относительный/путь/к/файлу>
+  Клиент → Сервер: SIZE <размер в байтах>
+  Клиент → Сервер: DATA
+  Клиент → Сервер: <бинарные данные>
+  Клиент → Сервер: FILE_END
 
-Сервер → Клиент:   DONE
+Клиент → Сервер:   DONE
+Сервер → Клиент:   DONE_ACK
 ```
 
 ---
@@ -287,5 +299,6 @@ cd ~/Downloads
 |---|---|---|
 | `connect() failed` | Сервер не запущен или неверный IP/порт | Проверьте что сервер работает и IP правильный |
 | `bind() failed on port 8080` | Порт занят другим процессом | Укажите другой порт: `./server 9090` |
-| `share dir not found` | Папка `share/` не найдена рядом с сервером | Запускайте сервер из папки проекта или укажите путь явно |
-| `cannot create file` | Нет прав на запись в директорию клиента | Проверьте права на директорию куда сохраняете |
+| `cannot create file` | Нет прав на запись в директорию сервера | Проверьте права на `receive_dir` |
+| `path not found` | Указанная папка для отправки не существует | Проверьте путь, переданный клиенту |
+| `no files in` | Папка для отправки пуста | Убедитесь что в папке есть файлы |
