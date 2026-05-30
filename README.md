@@ -31,7 +31,9 @@ project/
 │   │   ├── socket.hpp        # Абстракция сокетов (POSIX / Winsock2)
 │   │   ├── protocol.hpp      # Константы протокола
 │   │   ├── utils.hpp         # Обход файловой системы, управление сессиями
-│   │   └── progress.hpp      # Прогресс-бар в терминале
+│   │   ├── progress.hpp      # Прогресс-бар в терминале
+│   │   ├── crc32.hpp         # Потоковый CRC32
+│   │   └── logger.hpp        # Логгер (файл + консоль)
 │   ├── server/
 │   │   └── main.cpp
 │   └── client/
@@ -116,6 +118,7 @@ build-win/client.exe
 
 ```
 [server] receive dir : /путь/к/проекту/receive
+[server] log file    : /путь/к/проекту/server.log
 [server] starting on port 8080
 [server] listening...
 ```
@@ -215,6 +218,7 @@ client <host> <port> <path> <session_name>
 ```bash
 ./build/server
 # [server] receive dir : /path/to/project/receive
+# [server] log file    : /path/to/project/server.log
 # [server] starting on port 8080
 # [server] listening...
 ```
