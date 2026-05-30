@@ -163,6 +163,7 @@ ipconfig
 [client] [1/3] img001.jpg   [========================>] 100%  2MB/2MB
 [client] [2/3] img002.jpg   [========================>] 100%  1MB/1MB
 [client] [3/3] notes.txt    [========================>] 100%  1KB/1KB
+[client] transfer summary: 3 files  |  3 OK  |  0 crc fail  |  0 lost
 [client] all done
 ```
 
@@ -243,6 +244,7 @@ ipconfig
 # [client] [2/4] images/photo1.jpg  [========================>] 100%  500KB/500KB
 # [client] [3/4] images/photo2.jpg  [========================>] 100%  476KB/476KB
 # [client] [4/4] data/report.csv    [========================>] 100%  1KB/1KB
+# [client] transfer summary: 4 files  |  4 OK  |  0 crc fail  |  0 lost
 # [client] all done
 ```
 
@@ -286,6 +288,9 @@ receive/
   Клиент → Сервер: DATA
   Клиент → Сервер: <бинарные данные>
   Клиент → Сервер: FILE_END
+  Клиент → Сервер: CHECKSUM <crc32_hex>
+  Сервер → Клиент: CHECKSUM_OK
+               или CHECKSUM_FAIL <sent_hex> <got_hex>
 
 Клиент → Сервер:   DONE
 Сервер → Клиент:   DONE_ACK
