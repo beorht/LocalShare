@@ -14,6 +14,7 @@
 class Logger {
 public:
     void open(const std::string& path) {
+        std::lock_guard<std::mutex> lk(mtx_);
         file_.open(path, std::ios::app);
         if (!file_) throw std::runtime_error("cannot open log: " + path);
     }
@@ -51,13 +52,15 @@ public:
         if (n.size() > 38) n = "..." + n.substr(n.size() - 35);
         std::ostringstream oss;
         oss << "  [" << std::left << std::setw(5) << tag << "] "
-            << std::setw(40) << n << " " << fmtb(size);
+            << std::setw(40) << n << " " << fmt_bytes(size);
         if (tag == "OK")
             oss << "  crc32: " << h32(crc_got);
         else if (tag == "FAIL")
             oss << "  crc32 mismatch (sent: " << h32(crc_sent) << "  got: " << h32(crc_got) << ")";
         else if (tag == "LOST")
             oss << "  connection dropped";
+        else if (tag == "ERROR")
+            oss << "  file I/O error";
         emit(oss.str());
     }
 
@@ -94,13 +97,6 @@ private:
         char buf[20];
         std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm);
         return buf;
-    }
-
-    static std::string fmtb(uintmax_t b) {
-        if (b >= 1024ULL*1024*1024) return std::to_string(b >> 30) + "GB";
-        if (b >= 1024ULL*1024)      return std::to_string(b >> 20) + "MB";
-        if (b >= 1024)              return std::to_string(b >> 10) + "KB";
-        return std::to_string(b) + "B";
     }
 
     static std::string h32(uint32_t v) {
