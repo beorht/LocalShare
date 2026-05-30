@@ -8,7 +8,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
-  "/home/thinklinux/Projects/LocalShare/project/src/client/main.cpp" "CMakeFiles/client.dir/src/client/main.cpp.obj" "gcc" "CMakeFiles/client.dir/src/client/main.cpp.obj.d"
+  "/home/thinklinux/Projects/LocalShare/src/client/main.cpp" "CMakeFiles/client.dir/src/client/main.cpp.obj" "gcc" "CMakeFiles/client.dir/src/client/main.cpp.obj.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

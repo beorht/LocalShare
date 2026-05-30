@@ -1,5 +1,5 @@
 CMakeFiles/client.dir/src/client/main.cpp.obj: \
- /home/thinklinux/Projects/LocalShare/project/src/client/main.cpp \
+ /home/thinklinux/Projects/LocalShare/src/client/main.cpp \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/iostream \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/bits/requires_hosted.h \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/x86_64-w64-mingw32/bits/c++config.h \
@@ -195,7 +195,7 @@ CMakeFiles/client.dir/src/client/main.cpp.obj: \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/ext/aligned_buffer.h \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/bits/fs_dir.h \
  /usr/x86_64-w64-mingw32/include/c++/16.1.0/bits/fs_ops.h \
- /home/thinklinux/Projects/LocalShare/project/src/common/socket.hpp \
+ /home/thinklinux/Projects/LocalShare/src/common/socket.hpp \
  /usr/x86_64-w64-mingw32/include/winsock2.h \
  /usr/x86_64-w64-mingw32/include/_mingw_unicode.h \
  /usr/x86_64-w64-mingw32/include/windows.h \
@@ -467,4 +467,7 @@ CMakeFiles/client.dir/src/client/main.cpp.obj: \
  /usr/x86_64-w64-mingw32/include/in6addr.h \
  /usr/x86_64-w64-mingw32/include/psdk_inc/_ip_mreq1.h \
  /usr/x86_64-w64-mingw32/include/mstcpip.h \
- /home/thinklinux/Projects/LocalShare/project/src/common/protocol.hpp
+ /home/thinklinux/Projects/LocalShare/src/common/protocol.hpp \
+ /home/thinklinux/Projects/LocalShare/src/common/utils.hpp \
+ /usr/x86_64-w64-mingw32/include/c++/16.1.0/chrono \
+ /home/thinklinux/Projects/LocalShare/src/common/progress.hpp

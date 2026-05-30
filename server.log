@@ -1,0 +1,18 @@
+[server] receive dir : /home/thinklinux/Projects/LocalShare/receive
+[server] log file    : /home/thinklinux/Projects/LocalShare/server.log
+[server] starting on port 8080
+[server] listening...
+[server] client connected: 127.0.0.1
+================================================================================
+SESSION 2026-05-31 01:23:39  |  127.0.0.1  |  testrun
+--------------------------------------------------------------------------------
+[server] files incoming: 3
+  [OK   ] server                                   65KB  crc32: f9dd3bd9
+  [OK   ] index.html                               138B  crc32: b38b964f
+  [OK   ] test.txt                                 13B  crc32: 275adfbd
+[server] transfer complete from 127.0.0.1
+--------------------------------------------------------------------------------
+SUMMARY: 3 files  |  3 OK  |  0 crc fail  |  0 lost
+================================================================================
+
+[server] client disconnected: 127.0.0.1

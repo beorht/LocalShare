@@ -1,4 +1,4 @@
-/home/thinklinux/Projects/LocalShare/project/build/CMakeFiles/server.dir
-/home/thinklinux/Projects/LocalShare/project/build/CMakeFiles/client.dir
-/home/thinklinux/Projects/LocalShare/project/build/CMakeFiles/edit_cache.dir
-/home/thinklinux/Projects/LocalShare/project/build/CMakeFiles/rebuild_cache.dir
+/home/thinklinux/Projects/LocalShare/build/CMakeFiles/server.dir
+/home/thinklinux/Projects/LocalShare/build/CMakeFiles/client.dir
+/home/thinklinux/Projects/LocalShare/build/CMakeFiles/edit_cache.dir
+/home/thinklinux/Projects/LocalShare/build/CMakeFiles/rebuild_cache.dir
