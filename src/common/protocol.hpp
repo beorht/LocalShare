@@ -18,4 +18,7 @@ namespace protocol {
     constexpr const char* MSG_FILE_END    = "FILE_END";
     constexpr const char* MSG_DONE        = "DONE";
     constexpr const char* MSG_DONE_ACK    = "DONE_ACK";
+    constexpr const char* MSG_CHECKSUM      = "CHECKSUM";
+    constexpr const char* MSG_CHECKSUM_OK   = "CHECKSUM_OK";
+    constexpr const char* MSG_CHECKSUM_FAIL = "CHECKSUM_FAIL";
 }
